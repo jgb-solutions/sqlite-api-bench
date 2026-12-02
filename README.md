@@ -1,6 +1,6 @@
 # SQLite API benchmark
 
-This benchmark compares the same small JSON API in nine stacks. The API lists the 20 newest notes, gets one note by id, and inserts a note. Each app uses SQLite with 10,000 seeded notes. oha sends load over a real network.
+This benchmark compares the same small JSON API in ten stacks. The API lists the 20 newest notes, gets one note by id, and inserts a note. Each app uses SQLite with 10,000 seeded notes. oha sends load over a real network.
 
 ## The stacks
 
@@ -10,6 +10,7 @@ This benchmark compares the same small JSON API in nine stacks. The API lists th
 | Rocket 0.5 | Rust | Rocket 0.5 | sqlx SQLite | Pool in Rocket state, 16 connections |
 | Axum 0.8 | Rust | Axum 0.8 | sqlx SQLite | 16 connections |
 | Beego 2.3 | Go | Beego 2.3.10 | Beego ORM + mattn/go-sqlite3 (cgo) | 16 connections |
+| Phoenix 1.8 | Elixir | Phoenix 1.8 + Bandit, Elixir 1.20, OTP 29 | Ecto + ecto_sqlite3 | 16 connections |
 | Bun (plain) | TypeScript | Bun 1.4.5, no framework | bun:sqlite | Prepared statements, 1 process |
 | Bun (plain, 4 processes) | TypeScript | Bun 1.4.5, no framework | bun:sqlite | 4 processes share the port with reusePort |
 | Bun + oRPC | TypeScript | Bun 1.4.5 + oRPC 2.0.0-beta.52 | Drizzle | Bun.serve, Zod input and output |
@@ -26,6 +27,8 @@ The mixed run sends reads by random note id at concurrency 115 while sending ins
 
 ## Results
 
+Phoenix (marked *) was added later and measured in its own run, with Axum and plain Bun re-run next to it as reference points. Both came out within 5% of their numbers below, so the rows are comparable. The full run is in `results/n100-over-lan-phoenix.md`.
+
 ### List the 20 newest notes
 
 | Stack | Max req/s | p99 ms | at concurrency |
@@ -34,6 +37,7 @@ The mixed run sends reads by random note id at concurrency 115 while sending ins
 | Rocket 0.5 | 10,380 | 6.8 | 64 |
 | Axum 0.8 | 11,443 | 1.8 | 16 |
 | Beego 2.3 | 11,657 | 7.5 | 64 |
+| Phoenix 1.8 * | 7,086 | 15.7 | 64 |
 | Bun (plain) | 12,186 | 1.5 | 16 |
 | Bun (plain, 4 processes) | 11,879 | 1.6 | 16 |
 | Bun + oRPC | 8,801 | 14.4 | 64 |
@@ -48,6 +52,7 @@ The mixed run sends reads by random note id at concurrency 115 while sending ins
 | Rocket 0.5 | 10,635 | 1.7 | 16 |
 | Axum 0.8 | 11,666 | 1.6 | 16 |
 | Beego 2.3 | 11,492 | 7.8 | 64 |
+| Phoenix 1.8 * | 9,815 | 37.0 | 256 |
 | Bun (plain) | 11,631 | 6.0 | 64 |
 | Bun (plain, 4 processes) | 11,941 | 1.6 | 16 |
 | Bun + oRPC | 11,038 | 20.6 | 128 |
@@ -62,6 +67,7 @@ The mixed run sends reads by random note id at concurrency 115 while sending ins
 | Rocket 0.5 | 9,983 | 15.5 | 64 |
 | Axum 0.8 | 11,074 | 13.8 | 64 |
 | Beego 2.3 | 11,033 | 22.2 | 64 |
+| Phoenix 1.8 * | 10,230 | 24.0 | 128 |
 | Bun (plain) | 11,332 | 1.6 | 16 |
 | Bun (plain, 4 processes) | 11,041 | 43.9 | 64 |
 | Bun + oRPC | 8,259 | 23.5 | 64 |
@@ -76,6 +82,7 @@ The mixed run sends reads by random note id at concurrency 115 while sending ins
 | Rocket 0.5 | 3 | 51 | 8,425 | 1,026 |
 | Axum 0.8 | 6 | 66 | 9,955 | 1,079 |
 | Beego 2.3 | 23 | 73 | 10,187 | 1,109 |
+| Phoenix 1.8 * | 140 | 260 | 8,203 | 910 |
 | Bun (plain) | 44 | 133 | 10,201 | 1,162 |
 | Bun (plain, 4 processes) | 15 | 102 | 10,244 | 1,164 |
 | Bun + oRPC | 20 | 34 | 9,773 | 1,148 |
@@ -85,10 +92,21 @@ The mixed run sends reads by random note id at concurrency 115 while sending ins
 ## What the numbers say
 
 - Simple reads cluster around 10–12k req/s. Plain Bun with four processes is no faster than one process. That points to the network path and server kernel as the limit. Over a real network, framework differences mostly disappear for simple reads.
-- The stacks below that read ceiling are Laravel for Rust, Bun + oRPC, Bun + TanStack Start, and Bun + TanStack Start + oRPC. Their read rates are lower in the tables.
-- SQLite allows one writer at a time. In the mixed run, Bun plain, Bun plain with four processes, Beego, Axum, Rocket and Bun + oRPC sustain about 1,000–1,164 writes/s. Laravel for Rust is just under 1,000; both TanStack stacks are lower.
+- The stacks below that read ceiling are Laravel for Rust, Phoenix (on the list), Bun + oRPC, Bun + TanStack Start, and Bun + TanStack Start + oRPC. Their read rates are lower in the tables.
+- SQLite allows one writer at a time. In the mixed run, Bun plain, Bun plain with four processes, Beego, Axum, Rocket and Bun + oRPC sustain about 1,000–1,164 writes/s. Laravel for Rust is just under 1,000; Phoenix (910) and both TanStack stacks are lower.
 - Idle / peak memory in MiB: Laravel for Rust 24/194; Rocket 3/51; Axum 6/66; Beego 23/73; Bun plain 44/133; Bun plain with four processes 15/102; Bun + oRPC 20/34; Bun + TanStack Start 24/41; Bun + TanStack Start + oRPC 23/36.
+- Phoenix handles inserts and single-note reads near the top group but lists notes more slowly, and reaches its best numbers at higher concurrency with a higher p99. It uses the most memory: the Erlang VM reserves about 140 MiB at idle.
 - Rocket initially set SQLite pragmas on only one pooled connection. It was fixed so every connection uses WAL, `synchronous=NORMAL` and a 5 s busy timeout, matching the other stacks.
+
+## Same machine: Mac mini
+
+Phoenix, Axum and plain Bun were also run on a Mac mini (Apple M4, 16 GB) with Docker given 10 CPUs and oha on the same machine. With no network in the way, the gaps between stacks show much more clearly. The full run is in `results/mac-local-phoenix.md`.
+
+| Stack | List req/s | Get req/s | Insert req/s | Mixed reads/s | Mixed writes/s | Idle / peak MiB |
+|---|---:|---:|---:|---:|---:|---:|
+| Axum 0.8 | 23,094 | 50,861 | 16,796 | 44,727 | 3,331 | 4 / 57 |
+| Phoenix 1.8 | 18,702 | 26,280 | 20,307 | 17,218 | 1,900 | 149 / 212 |
+| Bun (plain) | 54,782 | 62,224 | 44,196 | 48,748 | 5,687 | 10 / 23 |
 
 ## Run it yourself
 
@@ -100,7 +118,7 @@ For a remote run, sync the repo to `~/sqlite-api-bench` on the server, then run:
 BENCH_HOST=<server-ip> BENCH_SSH=<user>@<server-ip> bun bench/run.ts
 ```
 
-The remote command uses `sudo docker`. The server firewall must allow ports 9101–9107 from the load machine.
+The remote command uses `sudo docker`. The server firewall must allow ports 9101–9108 from the load machine.
 
 Useful environment variables:
 
