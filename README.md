@@ -119,6 +119,19 @@ Phoenix, Axum and plain Bun were also run on a Mac mini (Apple M4, 16 GB) with D
 | Phoenix 1.8 | 18,702 | 26,280 | 20,307 | 17,218 | 1,900 | 149 / 212 |
 | Bun (plain) | 54,782 | 62,224 | 44,196 | 48,748 | 5,687 | 10 / 23 |
 
+## Laravel Go on the Mac mini
+
+The same Mac setup, with Laravel Go next to Beego (the other Go stack), Axum and plain Bun. The full run is in `results/mac-local-laravel-go.md`.
+
+| Stack | List req/s | Get req/s | Insert req/s | Mixed reads/s | Mixed writes/s | Idle / peak MiB |
+|---|---:|---:|---:|---:|---:|---:|
+| Axum 0.8 | 22,448 | 53,308 | 17,427 | 40,431 | 3,393 | 3 / 50 |
+| Beego 2.3 | 24,290 | 38,880 | 29,705 | 35,150 | 3,868 | 10 / 58 |
+| Laravel Go 0.1 (beta) | 20,638 | 31,077 | 19,008 | 26,200 | 1,991 | 11 / 87 |
+| Bun (plain) | 58,710 | 62,803 | 45,890 | 51,593 | 6,666 | 9 / 221 |
+
+With the network out of the way, Laravel Go trails Beego on every endpoint: about 85% of its list rate, 80% of its single-note reads, 64% of its inserts, and about half of its writes under mixed load. The gap is widest on writes, which fits the pure-Go SQLite driver explanation above.
+
 ## SQLite drivers and Drizzle: Mac mini
 
 Two questions, measured on the same Mac setup: is sqlx what holds the Rust stacks back, and does Drizzle cost much over raw `bun:sqlite`? Full run in `results/mac-local-drivers.md`.
