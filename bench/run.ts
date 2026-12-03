@@ -33,6 +33,7 @@ const stacks: Stack[] = [
   { name: 'axum', label: 'Axum 0.8', port: 9103, context: 'stacks/axum', api: 'http', notes: 'sqlx SQLite, 16 connections', env: { BIND: '0.0.0.0:9103', DATABASE_URL: 'sqlite://bench.sqlite?mode=rwc' } },
   { name: 'axum-rusqlite', label: 'Axum 0.8 + rusqlite', port: 9109, context: 'stacks/axum-rusqlite', api: 'http', notes: 'rusqlite + r2d2, 16 connections, prepare_cached, spawn_blocking', env: { BIND: '0.0.0.0:9109' } },
   { name: 'beego', label: 'Beego 2.3', port: 9104, context: 'stacks/beego', api: 'http', notes: 'Beego ORM + mattn/go-sqlite3 (cgo), 16 connections', env: { BIND: '0.0.0.0:9104' } },
+  { name: 'laravel-go', label: 'Laravel Go 0.1 (beta)', port: 9111, context: 'stacks/laravel-go', api: 'http', notes: 'Laravel Go model layer + modernc.org/sqlite (pure Go), SQLite pool of 16', env: { BIND: '0.0.0.0:9111' } },
   { name: 'phoenix', label: 'Phoenix 1.8', port: 9108, context: 'stacks/phoenix', api: 'http', notes: 'Bandit + Ecto (ecto_sqlite3), 16 connections', env: { PORT: '9108' } },
   { name: 'bun-plain', label: 'Bun (plain)', port: 9105, context: 'stacks/bun-plain', api: 'http', notes: 'Bun.serve + bun:sqlite prepared statements, 1 process', env: { PORT: '9105' } },
   { name: 'bun-drizzle', label: 'Bun + Drizzle', port: 9110, context: 'stacks/bun-drizzle', api: 'http', notes: 'Bun.serve + Drizzle, queries built per request', env: { PORT: '9110' } },

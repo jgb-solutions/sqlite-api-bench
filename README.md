@@ -1,6 +1,6 @@
 # SQLite API benchmark
 
-This benchmark compares the same small JSON API in thirteen stacks. The API lists the 20 newest notes, gets one note by id, and inserts a note. Each app uses SQLite with 10,000 seeded notes. oha sends load over a real network.
+This benchmark compares the same small JSON API in fourteen stacks. The API lists the 20 newest notes, gets one note by id, and inserts a note. Each app uses SQLite with 10,000 seeded notes. oha sends load over a real network.
 
 ## The stacks
 
@@ -11,6 +11,7 @@ This benchmark compares the same small JSON API in thirteen stacks. The API list
 | Axum 0.8 | Rust | Axum 0.8 | sqlx SQLite | 16 connections |
 | Axum 0.8 + rusqlite | Rust | Axum 0.8 | rusqlite + r2d2 | 16 connections, cached prepared statements, blocking thread pool (Mac run only) |
 | Beego 2.3 | Go | Beego 2.3.10 | Beego ORM + mattn/go-sqlite3 (cgo) | 16 connections |
+| Laravel Go 0.1 (beta) | Go | Laravel Go 0.1.0 | Laravel Go models + modernc.org/sqlite (pure Go) | 16 connections; WAL and busy timeout are the framework defaults |
 | Phoenix 1.8 | Elixir | Phoenix 1.8 + Bandit, Elixir 1.20, OTP 29 | Ecto + ecto_sqlite3 | 16 connections |
 | Bun (plain) | TypeScript | Bun 1.4.5, no framework | bun:sqlite | Prepared statements, 1 process |
 | Bun (plain, 4 processes) | TypeScript | Bun 1.4.5, no framework | bun:sqlite | 4 processes share the port with reusePort |
@@ -32,6 +33,8 @@ The mixed run sends reads by random note id at concurrency 115 while sending ins
 
 Phoenix (marked *) was added later and measured in its own run, with Axum and plain Bun re-run next to it as reference points. Both came out within 5% of their numbers below, so the rows are comparable. The full run is in `results/n100-over-lan-phoenix.md`.
 
+Laravel Go (marked †, beta released 2026-12-02) was measured the same way in its own run, with Axum, Beego and plain Bun re-run next to it. The reference stacks came out within 6% of their numbers below. The full run is in `results/n100-laravel-go.md`.
+
 ### List the 20 newest notes
 
 | Stack | Max req/s | p99 ms | at concurrency |
@@ -41,6 +44,7 @@ Phoenix (marked *) was added later and measured in its own run, with Axum and pl
 | Axum 0.8 | 11,443 | 1.8 | 16 |
 | Beego 2.3 | 11,657 | 7.5 | 64 |
 | Phoenix 1.8 * | 7,086 | 15.7 | 64 |
+| Laravel Go 0.1 (beta) † | 10,114 | 14.8 | 128 |
 | Bun (plain) | 12,186 | 1.5 | 16 |
 | Bun (plain, 4 processes) | 11,879 | 1.6 | 16 |
 | Bun + oRPC | 8,801 | 14.4 | 64 |
@@ -56,6 +60,7 @@ Phoenix (marked *) was added later and measured in its own run, with Axum and pl
 | Axum 0.8 | 11,666 | 1.6 | 16 |
 | Beego 2.3 | 11,492 | 7.8 | 64 |
 | Phoenix 1.8 * | 9,815 | 37.0 | 256 |
+| Laravel Go 0.1 (beta) † | 10,435 | 7.7 | 64 |
 | Bun (plain) | 11,631 | 6.0 | 64 |
 | Bun (plain, 4 processes) | 11,941 | 1.6 | 16 |
 | Bun + oRPC | 11,038 | 20.6 | 128 |
@@ -71,6 +76,7 @@ Phoenix (marked *) was added later and measured in its own run, with Axum and pl
 | Axum 0.8 | 11,074 | 13.8 | 64 |
 | Beego 2.3 | 11,033 | 22.2 | 64 |
 | Phoenix 1.8 * | 10,230 | 24.0 | 128 |
+| Laravel Go 0.1 (beta) † | 5,055 | 35.7 | 16 |
 | Bun (plain) | 11,332 | 1.6 | 16 |
 | Bun (plain, 4 processes) | 11,041 | 43.9 | 64 |
 | Bun + oRPC | 8,259 | 23.5 | 64 |
@@ -86,6 +92,7 @@ Phoenix (marked *) was added later and measured in its own run, with Axum and pl
 | Axum 0.8 | 6 | 66 | 9,955 | 1,079 |
 | Beego 2.3 | 23 | 73 | 10,187 | 1,109 |
 | Phoenix 1.8 * | 140 | 260 | 8,203 | 910 |
+| Laravel Go 0.1 (beta) † | 10 | 112 | 8,394 | 1,020 |
 | Bun (plain) | 44 | 133 | 10,201 | 1,162 |
 | Bun (plain, 4 processes) | 15 | 102 | 10,244 | 1,164 |
 | Bun + oRPC | 20 | 34 | 9,773 | 1,148 |
@@ -100,6 +107,7 @@ Phoenix (marked *) was added later and measured in its own run, with Axum and pl
 - Idle / peak memory in MiB: Laravel for Rust 24/194; Rocket 3/51; Axum 6/66; Beego 23/73; Bun plain 44/133; Bun plain with four processes 15/102; Bun + oRPC 20/34; Bun + TanStack Start 24/41; Bun + TanStack Start + oRPC 23/36.
 - Phoenix handles inserts and single-note reads near the top group but lists notes more slowly, and reaches its best numbers at higher concurrency with a higher p99. It uses the most memory: the Erlang VM reserves about 140 MiB at idle.
 - Rocket initially set SQLite pragmas on only one pooled connection. It was fixed so every connection uses WAL, `synchronous=NORMAL` and a 5 s busy timeout, matching the other stacks.
+- Laravel Go reads at about the same rate as Beego and Axum (10–10.4k req/s), but inserts top out lower: 5,055 req/s within the 50 ms p99 limit and about 7,300 req/s at most, against about 11,000 for Beego. Each insert is a single `INSERT … RETURNING` with no transaction, so the likely cause is its pure-Go SQLite driver (modernc.org/sqlite), where Beego uses the C one through cgo. It is a first beta, so this may change.
 
 ## Same machine: Mac mini
 
