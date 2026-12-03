@@ -1,6 +1,6 @@
 # SQLite API benchmark
 
-This benchmark compares the same small JSON API in ten stacks. The API lists the 20 newest notes, gets one note by id, and inserts a note. Each app uses SQLite with 10,000 seeded notes. oha sends load over a real network.
+This benchmark compares the same small JSON API in thirteen stacks. The API lists the 20 newest notes, gets one note by id, and inserts a note. Each app uses SQLite with 10,000 seeded notes. oha sends load over a real network.
 
 ## The stacks
 
@@ -9,10 +9,13 @@ This benchmark compares the same small JSON API in ten stacks. The API lists the
 | Laravel for Rust 0.1 | Rust | Laravel for Rust 0.1 | sqlx SQLite | 16 connections, Tokio |
 | Rocket 0.5 | Rust | Rocket 0.5 | sqlx SQLite | Pool in Rocket state, 16 connections |
 | Axum 0.8 | Rust | Axum 0.8 | sqlx SQLite | 16 connections |
+| Axum 0.8 + rusqlite | Rust | Axum 0.8 | rusqlite + r2d2 | 16 connections, cached prepared statements, blocking thread pool (Mac run only) |
 | Beego 2.3 | Go | Beego 2.3.10 | Beego ORM + mattn/go-sqlite3 (cgo) | 16 connections |
 | Phoenix 1.8 | Elixir | Phoenix 1.8 + Bandit, Elixir 1.20, OTP 29 | Ecto + ecto_sqlite3 | 16 connections |
 | Bun (plain) | TypeScript | Bun 1.4.5, no framework | bun:sqlite | Prepared statements, 1 process |
 | Bun (plain, 4 processes) | TypeScript | Bun 1.4.5, no framework | bun:sqlite | 4 processes share the port with reusePort |
+| Bun + Drizzle | TypeScript | Bun 1.4.5 | Drizzle 0.45 | Bun.serve, queries built per request (Mac run only) |
+| Bun + Drizzle (prepared) | TypeScript | Bun 1.4.5 | Drizzle 0.45 | Bun.serve, queries prepared once with placeholders (Mac run only) |
 | Bun + oRPC | TypeScript | Bun 1.4.5 + oRPC 2.0.0-beta.52 | Drizzle | Bun.serve, Zod input and output |
 | Bun + TanStack Start | TypeScript | Bun 1.4.5 + TanStack Start 1.169.7 | Drizzle | Server routes, Zod input |
 | Bun + TanStack Start + oRPC | TypeScript | Bun 1.4.5 + TanStack Start 1.169.7 + oRPC 2.0.0-beta.52 | Drizzle | oRPC mounted in TanStack Start, Zod input and output |
@@ -108,6 +111,21 @@ Phoenix, Axum and plain Bun were also run on a Mac mini (Apple M4, 16 GB) with D
 | Phoenix 1.8 | 18,702 | 26,280 | 20,307 | 17,218 | 1,900 | 149 / 212 |
 | Bun (plain) | 54,782 | 62,224 | 44,196 | 48,748 | 5,687 | 10 / 23 |
 
+## SQLite drivers and Drizzle: Mac mini
+
+Two questions, measured on the same Mac setup: is sqlx what holds the Rust stacks back, and does Drizzle cost much over raw `bun:sqlite`? Full run in `results/mac-local-drivers.md`.
+
+| Stack | List req/s | Get req/s | Insert req/s | Mixed reads/s | Mixed writes/s | Idle / peak MiB |
+|---|---:|---:|---:|---:|---:|---:|
+| Axum 0.8 (sqlx) | 23,870 | 51,672 | 17,488 | 44,203 | 3,227 | 4 / 58 |
+| Axum 0.8 + rusqlite | 55,154 | 61,823 | 40,987 | 37,018 | 3,865 | 5 / 61 |
+| Bun (plain) | 53,376 | 60,542 | 45,230 | 44,475 | 6,747 | 10 / 21 |
+| Bun + Drizzle | 33,429 | 44,236 | 23,000 | 25,118 | 3,440 | 18 / 44 |
+| Bun + Drizzle (prepared) | 36,549 | 53,310 | 31,458 | 43,095 | 4,825 | 20 / 27 |
+
+- Swapping sqlx for rusqlite more than doubles Axum on lists and inserts. sqlx runs each SQLite connection on its own thread and passes every query and result across it; rusqlite calls SQLite directly with cached prepared statements.
+- Drizzle building each query per request costs about 25–50% against raw `bun:sqlite`. Preparing the queries once with placeholders wins most of it back on single reads, inserts and mixed load; lists stay about a third slower because Drizzle still maps each row.
+
 ## Run it yourself
 
 For a local run, use `bun bench/run.ts`. Docker and oha must be installed.
@@ -118,7 +136,7 @@ For a remote run, sync the repo to `~/sqlite-api-bench` on the server, then run:
 BENCH_HOST=<server-ip> BENCH_SSH=<user>@<server-ip> bun bench/run.ts
 ```
 
-The remote command uses `sudo docker`. The server firewall must allow ports 9101–9108 from the load machine.
+The remote command uses `sudo docker`. The server firewall must allow ports 9101–9110 from the load machine.
 
 Useful environment variables:
 

@@ -25,15 +25,18 @@ const docker = (args: string[]) => ssh ? $`ssh ${ssh} ${`cd ${remoteDir} && sudo
 const cores = Number((await docker(['info', '--format', '{{.NCPU}}'])).text().trim()) || 4
 const db = 'Seed note' // every stack seeds "Seed note 1" … "Seed note 10000"
 
-// Ports 9101-9108: high enough to stay clear of services already running on a typical server.
+// Ports 9101-9110: high enough to stay clear of services already running on a typical server.
 const stacks: Stack[] = [
   { name: 'laravel-rust', label: 'Laravel for Rust 0.1', port: 9101, context: 'stacks/laravel-rust', api: 'http', notes: 'sqlx SQLite, 16 connections, Tokio',
     env: { SERVER_HOST: '0.0.0.0', SERVER_PORT: '9101', APP_ENV: 'production', APP_DEBUG: 'false', DB_CONNECTION: 'sqlite', DATABASE_URL: 'sqlite://storage/app/bench.sqlite?mode=rwc', DB_MAX_CONNECTIONS: '16', SESSION_DRIVER: 'cookie', LOG_LEVEL: 'warn' } },
   { name: 'rocket', label: 'Rocket 0.5', port: 9102, context: 'stacks/rocket', api: 'http', notes: 'sqlx SQLite pool in Rocket state, 16 connections', env: { ROCKET_ADDRESS: '0.0.0.0', ROCKET_PORT: '9102' } },
   { name: 'axum', label: 'Axum 0.8', port: 9103, context: 'stacks/axum', api: 'http', notes: 'sqlx SQLite, 16 connections', env: { BIND: '0.0.0.0:9103', DATABASE_URL: 'sqlite://bench.sqlite?mode=rwc' } },
+  { name: 'axum-rusqlite', label: 'Axum 0.8 + rusqlite', port: 9109, context: 'stacks/axum-rusqlite', api: 'http', notes: 'rusqlite + r2d2, 16 connections, prepare_cached, spawn_blocking', env: { BIND: '0.0.0.0:9109' } },
   { name: 'beego', label: 'Beego 2.3', port: 9104, context: 'stacks/beego', api: 'http', notes: 'Beego ORM + mattn/go-sqlite3 (cgo), 16 connections', env: { BIND: '0.0.0.0:9104' } },
   { name: 'phoenix', label: 'Phoenix 1.8', port: 9108, context: 'stacks/phoenix', api: 'http', notes: 'Bandit + Ecto (ecto_sqlite3), 16 connections', env: { PORT: '9108' } },
   { name: 'bun-plain', label: 'Bun (plain)', port: 9105, context: 'stacks/bun-plain', api: 'http', notes: 'Bun.serve + bun:sqlite prepared statements, 1 process', env: { PORT: '9105' } },
+  { name: 'bun-drizzle', label: 'Bun + Drizzle', port: 9110, context: 'stacks/bun-drizzle', api: 'http', notes: 'Bun.serve + Drizzle, queries built per request', env: { PORT: '9110' } },
+  { name: 'bun-drizzle-prepared', label: 'Bun + Drizzle (prepared)', image: 'bench-bun-drizzle', port: 9110, context: 'stacks/bun-drizzle', api: 'http', notes: 'Bun.serve + Drizzle .prepare() with placeholders', env: { PORT: '9110', PREPARED: '1' } },
   { name: 'bun-plain-multi', label: `Bun (plain, ${cores} processes)`, image: 'bench-bun-plain', port: 9105, context: 'stacks/bun-plain', api: 'http', notes: `${cores} processes sharing the port (reusePort)`, env: { PORT: '9105' },
     command: ['sh', '-c', `SEED_ONLY=1 bun server.ts && for i in $(seq ${cores}); do REUSE_PORT=1 bun server.ts & done; wait`] },
   { name: 'bun-orpc', label: 'Bun + oRPC', port: 9106, context: 'stacks', dockerfile: 'stacks/bun-orpc/Dockerfile', api: 'rpc', notes: 'oRPC on Bun.serve, Zod in/out, Drizzle', env: { PORT: '9106' } },

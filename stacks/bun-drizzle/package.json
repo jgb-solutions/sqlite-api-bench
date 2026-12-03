@@ -1,0 +1,15 @@
+{
+  "name": "bench-bun-drizzle",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "DATABASE_PATH=:memory: bun test && DATABASE_PATH=:memory: PREPARED=1 bun test"
+  },
+  "dependencies": {
+    "drizzle-orm": "0.45.4"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "typescript": "6.0.3"
+  }
+}
